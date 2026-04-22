@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>기상 마스터: 구름과 비의 탄생</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/framer-motion@10.16.4/dist/framer-motion.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Noto Sans KR', sans-serif; background-color: #0f172a; color: white; overflow: hidden; }
+        .glass { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.1); }
+        .gradient-text { background: linear-gradient(to right, #22d3ee, #818cf8); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+        const { motion, AnimatePresence } = FramerMotion;
+
+        const CloudGame = () => {
+            const [stage, setStage] = useState('intro'); // intro, rising, growth, falling, result
+            const [score, setScore] = useState(0);
+            const [theory, setTheory] = useState(null); // 'warm' or 'cold'
+            const [temp, setTemp] = useState(15);
+            const [studentData, setStudentData] = useState({ id: '', name: '', insight: '' });
+
+            // Stage 1: 공기 상승 원인 데이터
+            const risingCauses = [
+                { id: 1, title: "지형", desc: "산을 타고 올라갈 때", icon: "🏔️" },
+                { id: 2, title: "대류", desc: "지표면이 가열될 때", icon: "☀️" },
+                { id: 3, title: "수렴", desc: "저기압 중심으로 모일 때", icon: "🌀" },
+                { id: 4, title: "전선", desc: "성질이 다른 공기가 만날 때", icon: "🌬️" }
+            ];
+            const [selectedCauses, setSelectedCauses] = useState([]);
+
+            // Stage 2: 성장 시뮬레이션 관련
+            const [particleSize, setParticleSize] = useState(0.02); // mm
+
+            const handleCauseClick = (id) => {
+                if (!selectedCauses.includes(id)) {
+                    const newCauses = [...selectedCauses, id];
+                    setSelectedCauses(newCauses);
+                    if (newCauses.length === 4) {
+                        setTimeout(() => setStage('growth_choice'), 1000);
+                    }
+                }
+            };
+
+            return (
+                <div className="min-h-screen flex flex-col items-center justify-center p-4 relative overflow-hidden">
+                    {/* 배경 애니메이션 (구름 입자) */}
+                    <div className="absolute inset-0 pointer-events-none opacity-20">
+                        {[...Array(20)].map((_, i) => (
+                            <motion.div
+                                key={i}
+                                className="absolute bg-white rounded-full"
+                                style={{ width: Math.random() * 40 + 20, height: Math.random() * 40 + 20, 
+                                         left: `${Math.random() * 100}%`, top: `${Math.random() * 100}%` }}
+                                animate={{ y: [0, -20, 0], opacity: [0.3, 0.6, 0.3] }}
+                                transition={{ duration: Math.random() * 3 + 2, repeat: Infinity }}
+                            />
+                        ))}
+                    </div>
+
+                    <AnimatePresence mode="wait">
+                        {stage === 'intro' && (
+                            <motion.div key="intro" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="glass p-8 rounded-3xl text-center max-w-md z-10">
+                                <h1 className="text-4xl font-black mb-4 gradient-text">CLOUD MASTER</h1>
+                                <p className="text-slate-400 mb-8">구름을 만들고 입자를 성장시켜 비와 눈을 내려보세요!</p>
+                                <button onClick={() => setStage('rising')} className="w-full py-4 bg-cyan-500 hover:bg-cyan-400 text-white font-bold rounded-xl transition-all shadow-lg shadow-cyan-500/20">시작하기</button>
+                            </motion.div>
+                        )}
+
+                        {stage === 'rising' && (
+                            <motion.div key="rising" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="z-10 w-full max-w-2xl text-center">
+                                <h2 className="text-2xl font-bold mb-2">STEP 1. 공기를 상승시켜라!</h2>
+                                <p className="text-slate-400 mb-8">구름이 생기려면 공기가 위로 올라가야 합니다. 4가지 원인을 모두 찾아보세요.</p>
+                                <div className="grid grid-cols-2 gap-4">
+                                    {risingCauses.map(cause => (
+                                        <button
+                                            key={cause.id}
+                                            onClick={() => handleCauseClick(cause.id)}
+                                            className={`p-6 rounded-2xl border-2 transition-all ${selectedCauses.includes(cause.id) ? 'border-cyan-500 bg-cyan-500/20' : 'border-slate-700 bg-slate-800/50 hover:border-slate-500'}`}
+                                        >
+                                            <div className="text-4xl mb-2">{cause.icon}</div>
+                                            <div className="font-bold text-lg">{cause.title}</div>
+                                            <div className="text-xs text-slate-400">{cause.desc}</div>
+                                        </button>
+                                    ))}
+                                </div>
+                            </motion.div>
+                        )}
+
+                        {stage === 'growth_choice' && (
+                            <motion.div key="choice" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="z-10 text-center space-y-6">
+                                <h2 className="text-2xl font-bold">STEP 2. 어떤 비를 만들까요?</h2>
+                                <div className="flex gap-4">
+                                    <button onClick={() => { setTheory('warm'); setStage('growth'); }} className="glass p-8 rounded-3xl hover:border-cyan-500 transition-all">
+                                        <h3 className="text-xl font-bold text-cyan-400 mb-2">병합설 (따뜻한 비)</h3>
+                                        <p className="text-sm text-slate-400">저위도 지방<br/>물방울끼리 충돌하며 성장</p>
+                                    </button>
+                                    <button onClick={() => { setTheory('cold'); setStage('growth'); }} className="glass p-8 rounded-3xl hover:border-indigo-500 transition-all">
+                                        <h3 className="text-xl font-bold text-indigo-400 mb-2">빙정설 (찬 비)</h3>
+                                        <p className="text-sm text-slate-400">중·고위도 지방<br/>얼음 알갱이가 수증기 흡수</p>
+                                    </button>
+                                </div>
+                            </motion.div>
+                        )}
+
+                        {stage === 'growth' && (
+                            <motion.div key="growth" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="z-10 w-full max-w-lg text-center">
+                                <h2 className="text-2xl font-bold mb-4">{theory === 'warm' ? '💧 병합설 시뮬레이션' : '❄️ 빙정설 시뮬레이션'}</h2>
+                                <div className="glass p-12 rounded-full w-64 h-64 mx-auto mb-8 flex flex-col items-center justify-center relative overflow-hidden">
+                                    <motion.div 
+                                        className={theory === 'warm' ? 'bg-cyan-400 rounded-full' : 'bg-white'}
+                                        style={{ 
+                                            width: theory === 'warm' ? particleSize * 50 : 20, 
+                                            height: theory === 'warm' ? particleSize * 50 : 20,
+                                            clipPath: theory === 'cold' ? 'polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%)' : 'none'
+                                        }}
+                                        animate={{ scale: particleSize / 0.02 }}
+                                    />
+                                    {theory === 'cold' && (
+                                        <div className="absolute inset-0">
+                                            {[...Array(5)].map((_, i) => (
+                                                <motion.div key={i} className="absolute w-2 h-2 bg-blue-200/50 rounded-full"
+                                                    animate={{ x: [Math.random()*100, 100], y: [Math.random()*100, 100], opacity: [0, 1, 0] }}
+                                                    transition={{ repeat: Infinity, duration: 1 }}
+                                                />
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                                <div className="text-xl font-mono mb-4">현재 크기: {particleSize.toFixed(2)} mm</div>
+                                <p className="text-sm text-slate-400 mb-6">{theory === 'warm' ? "작은 물방울을 병합하여 2.0mm까지 키우세요!" : "수증기가 빙정(얼음)에 달라붙어 무거워집니다."}</p>
+                                <button 
+                                    onClick={() => {
+                                        if (particleSize < 2) setParticleSize(prev => prev + 0.3);
+                                        else setStage('falling');
+                                    }}
+                                    className="px-8 py-3 bg-white text-slate-900 font-bold rounded-xl active:scale-95 transition-all"
+                                >
+                                    {particleSize < 2 ? "에너지 주입!" : "충분히 성장했습니다! (낙하 시작)"}
+                                </button>
+                            </motion.div>
+                        )}
+
+                        {stage === 'falling' && (
+                            <motion.div key="falling" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="z-10 w-full max-w-md text-center">
+                                <h2 className="text-2xl font-bold mb-8">STEP 3. 지표 기온을 설정하세요</h2>
+                                <div className="glass p-8 rounded-3xl mb-8">
+                                    <div className="text-5xl mb-4">{temp > 0 ? '🌧️' : '❄️'}</div>
+                                    <div className={`text-4xl font-bold mb-4 ${temp > 0 ? 'text-orange-400' : 'text-blue-400'}`}>{temp} °C</div>
+                                    <input 
+                                        type="range" min="-15" max="30" value={temp} 
+                                        onChange={(e) => setTemp(e.target.value)}
+                                        className="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-cyan-500"
+                                    />
+                                    <div className="flex justify-between text-xs text-slate-500 mt-2">
+                                        <span>추움 (-15°C)</span>
+                                        <span>따뜻함 (30°C)</span>
+                                    </div>
+                                </div>
+                                <button onClick={() => setStage('result')} className="w-full py-4 bg-cyan-500 text-white font-bold rounded-xl">최종 결과 확인</button>
+                            </motion.div>
+                        )}
+
+                        {stage === 'result' && (
+                            <motion.div key="result" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="glass p-8 rounded-3xl w-full max-w-lg z-10 overflow-y-auto max-h-[80vh]">
+                                <h2 className="text-3xl font-black mb-6 gradient-text">미션 완료!</h2>
+                                <div className="space-y-4 mb-8 text-left text-slate-300">
+                                    <div className="p-4 bg-slate-900/50 rounded-xl">
+                                        <p className="font-bold text-white mb-1">성공한 강수 유형:</p>
+                                        <p>{theory === 'warm' ? '따뜻한 비 (병합설)' : (temp > 0 ? '차가운 비 (빙정설)' : '눈 (빙정설)')}</p>
+                                    </div>
+                                    <div className="p-4 bg-slate-900/50 rounded-xl text-sm">
+                                        <p className="font-bold text-white mb-2">🔬 오늘 배운 핵심 원리</p>
+                                        <ul className="list-disc ml-4 space-y-1">
+                                            <li>공기 상승 4원인: 지형, 대류, 수렴, 전선</li>
+                                            <li>구름 입자(0.02mm)는 빗방울(2mm)보다 100배 작음</li>
+                                            <li>빙정설: 영하의 구름 속 빙정이 수증기를 흡수하여 성장</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                                
+                                <div className="space-y-3">
+                                    <input type="text" placeholder="학번" className="w-full p-3 bg-slate-950 border border-slate-800 rounded-lg" onChange={e => setStudentData({...studentData, id: e.target.value})} />
+                                    <input type="text" placeholder="이름" className="w-full p-3 bg-slate-950 border border-slate-800 rounded-lg" onChange={e => setStudentData({...studentData, name: e.target.value})} />
+                                    <textarea placeholder="오늘 게임을 통해 알게 된 점" className="w-full p-3 bg-slate-950 border border-slate-800 rounded-lg h-24" onChange={e => setStudentData({...studentData, insight: e.target.value})} />
+                                    <button onClick={() => alert('데이터가 수집되었습니다!')} className="w-full py-4 bg-indigo-500 text-white font-bold rounded-xl shadow-lg shadow-indigo-500/20">학습 데이터 제출</button>
+                                </div>
+                            </motion.div>
+                        )}
+                    </AnimatePresence>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<CloudGame />);
+    </script>
+</body>
+</html>
